@@ -1,0 +1,34 @@
+
+# Dependencies
+node_modules/
+
+# Build output
+out/
+dist/
+release/
+
+# Cache
+.cache/
+.vite/
+.temp/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+
+# Agent runtime
+.github/modernize/.runtime/
