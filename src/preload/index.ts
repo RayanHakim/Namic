@@ -1,20 +1,57 @@
+﻿import { contextBridge, ipcRenderer } from "electron";
+import type {
+  NamicAPI,
+  MediaAction,
+  VolumeAction,
+  NotificationPayload,
+  ScheduledNotification
+} from "./types";
 
-import { contextBridge, ipcRenderer } from "electron";
+const namic: NamicAPI = {
+  getAppInfo: () =>
+    ipcRenderer.invoke("app:get-info"),
 
-const namic = {
-  getAppInfo: () => ipcRenderer.invoke("app:get-info"),
-  getSystemInfo: () => ipcRenderer.invoke("system:get-info"),
+  getSystemInfo: () =>
+    ipcRenderer.invoke("system:get-info"),
 
-  getMediaState: () => ipcRenderer.invoke("media:get-state"),
-  controlMedia: (action: "play" | "pause" | "toggle" | "next" | "previous") =>
+  getMediaState: () =>
+    ipcRenderer.invoke("media:get-state"),
+
+  controlMedia: (action: MediaAction) =>
     ipcRenderer.invoke("media:control", action),
 
-  minimizeWindow: () => ipcRenderer.invoke("window:minimize"),
-  maximizeWindow: () => ipcRenderer.invoke("window:maximize"),
-  closeWindow: () => ipcRenderer.invoke("window:close"),
+  adjustVolume: (action: VolumeAction) =>
+    ipcRenderer.invoke("system:volume", action),
 
-  openIsland: () => ipcRenderer.invoke("island:open"),
-  closeIsland: () => ipcRenderer.invoke("island:close"),
+  getInstalledApps: () =>
+    ipcRenderer.invoke("apps:get-installed"),
+
+  launchApp: (id: string) =>
+    ipcRenderer.invoke("apps:launch", id),
+
+  showNotification: (payload: NotificationPayload) =>
+    ipcRenderer.invoke("notification:show", payload),
+
+  scheduleNotification: (payload: ScheduledNotification) =>
+    ipcRenderer.invoke("notification:schedule", payload),
+
+  cancelNotification: (id: string) =>
+    ipcRenderer.invoke("notification:cancel", id),
+
+  minimizeWindow: () =>
+    ipcRenderer.invoke("window:minimize"),
+
+  maximizeWindow: () =>
+    ipcRenderer.invoke("window:maximize"),
+
+  closeWindow: () =>
+    ipcRenderer.invoke("window:close"),
+
+  openIsland: () =>
+    ipcRenderer.invoke("island:open"),
+
+  closeIsland: () =>
+    ipcRenderer.invoke("island:close"),
 
   openExternal: (url: string) =>
     ipcRenderer.invoke("shell:open-external", url)
