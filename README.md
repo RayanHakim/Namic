@@ -158,22 +158,6 @@ Namic/
 
 ---
 
-## Development Workflow
-
-To update your local repository:
-
-```bash
-git pull origin main
-```
-
-After making changes:
-
-```bash
-git add .
-git commit -m "Update NAMIC"
-git push origin main
-```
-
 ---
 
 ## Platform
