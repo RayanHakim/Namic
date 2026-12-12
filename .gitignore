@@ -32,3 +32,9 @@ desktop.ini
 
 # Agent runtime
 .github/modernize/.runtime/
+
+# NAMIC local backups and source audits
+*.backup-*
+*.bak
+*.corrupt*.bak
+NAMIC-SOURCE-AUDIT.txt
