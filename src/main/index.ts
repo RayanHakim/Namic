@@ -1,4 +1,4 @@
-﻿import {
+import {
   app,
   BrowserWindow,
   ipcMain,
@@ -372,10 +372,10 @@ async function adjustSystemVolume(
 ): Promise<boolean> {
   if (process.platform !== "win32") return false;
 
-  const keys: Record<string, string> = {
-    up: "{VOLUME_UP}",
-    down: "{VOLUME_DOWN}",
-    mute: "{VOLUME_MUTE}"
+  const keys: Record<string, number> = {
+    up: 0xAF,
+    down: 0xAE,
+    mute: 0xAD
   };
 
   const key = keys[action];
@@ -385,14 +385,30 @@ async function adjustSystemVolume(
   }
 
   const script = `
-$wshell = New-Object -ComObject WScript.Shell
-$wshell.SendKeys('${key}')
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+
+public static class NamicVolumeKeys {
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern void keybd_event(
+        byte bVk,
+        byte bScan,
+        uint dwFlags,
+        UIntPtr dwExtraInfo
+    );
+}
+"@
+
+[NamicVolumeKeys]::keybd_event([byte]${key}, 0, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 35
+[NamicVolumeKeys]::keybd_event([byte]${key}, 0, 2, [UIntPtr]::Zero)
+Write-Output "OK"
 `;
 
   await runPowerShell(script);
   return true;
 }
-
 // ======================================================
 // WINDOWS APPLICATION LAUNCHER
 // ======================================================
@@ -651,14 +667,14 @@ function scheduleNotification(
 
 function createWindow(island = false): BrowserWindow {
   const win = new BrowserWindow({
-    width: island ? 500 : 1440,
-    height: island ? 100 : 900,
+    width: island ? 760 : 1440,
+    height: island ? 112 : 900,
 
-    minWidth: island ? 300 : 1050,
-    minHeight: island ? 75 : 680,
+    minWidth: island ? 680 : 1050,
+    minHeight: island ? 95 : 680,
 
-    maxWidth: island ? 650 : undefined,
-    maxHeight: island ? 500 : undefined,
+    maxWidth: island ? 760 : undefined,
+    maxHeight: island ? 180 : undefined,
 
     frame: !island,
     transparent: island,
@@ -833,6 +849,53 @@ ipcMain.handle("window:close", (event) => {
     .fromWebContents(event.sender)
     ?.close();
 });
+// Open or focus the main NAMIC window, optionally navigating to a page.
+ipcMain.handle(
+  "window:open-main",
+  async (_event, page?: string) => {
+    createMainWindow();
+
+    const target = mainWindow;
+    if (!target || target.isDestroyed()) return false;
+
+    if (target.isMinimized()) {
+      target.restore();
+    }
+
+    target.show();
+    target.focus();
+
+    const allowedPages = [
+      "Overview",
+      "Music Center",
+      "Calculator",
+      "Weather",
+      "Productivity",
+      "Calendar",
+      "App Launcher",
+      "Web Hub",
+      "System Monitor",
+      "Settings"
+    ];
+
+    if (page && allowedPages.includes(page)) {
+      const navigate = () => {
+        if (!target.isDestroyed()) {
+          target.webContents.send("namic:navigate", page);
+        }
+      };
+
+      if (target.webContents.isLoading()) {
+        target.webContents.once("did-finish-load", navigate);
+      } else {
+        navigate();
+      }
+    }
+
+    return true;
+  }
+);
+
 
 // Floating Island
 

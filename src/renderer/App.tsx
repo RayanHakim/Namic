@@ -1,5 +1,6 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { CalculatorPage, WeatherPage } from "./components/UtilityPages";
 import {
   Activity, AppWindow, Bell, CalendarDays, Check, ChevronRight,
   CirclePause, CirclePlay, Clock3, Cpu, ExternalLink, Globe,
@@ -10,7 +11,7 @@ import {
   Youtube, StickyNote, Zap, Headphones, RotateCcw, Pencil,
   CalendarPlus, AlarmClock, Palette, Pin, PinOff, Save,
   RefreshCw, Square, Watch, ChevronLeft, Clock, Sunrise,
-  Sunset, Moon, Laptop, FolderOpen
+  Sunset, Moon, Laptop, FolderOpen, CloudSun, Calculator, FileText, Volume1
 } from "lucide-react";
 
 type Page =
@@ -21,7 +22,9 @@ type Page =
   | "System Monitor"
   | "Productivity"
   | "Calendar"
-  | "Settings";
+  | "Settings"
+  | "Calculator"
+  | "Weather";
 
 type Task = {
   id: string;
@@ -98,7 +101,9 @@ const navGroups = [
       { name: "Overview", icon: Home },
       { name: "Music Center", icon: Music2 },
       { name: "App Launcher", icon: AppWindow },
-      { name: "Web Hub", icon: Globe }
+      { name: "Web Hub", icon: Globe },
+      { name: "Weather", icon: CloudSun },
+      { name: "Calculator", icon: Calculator }
     ]
   },
   {
@@ -479,6 +484,20 @@ function App() {
     });
   };
 
+  useEffect(() => {
+    return window.namic.onNavigate((target) => {
+      const allowed: Page[] = [
+        "Overview", "Music Center", "App Launcher", "Web Hub",
+        "System Monitor", "Productivity", "Calendar", "Settings",
+        "Calculator", "Weather"
+      ];
+
+      if (allowed.includes(target as Page)) {
+        setPage(target as Page);
+      }
+    });
+  }, []);
+
   const mediaSource = media?.source?.toLowerCase().includes("spotify")
     ? "SPOTIFY"
     : media?.source?.toLowerCase().includes("chrome")
@@ -492,20 +511,55 @@ function App() {
       <div className="island-page">
         <div className="floating-island">
           <div className="island-mark"><Music2 size={17} /></div>
+
           <div className="island-track">
             <strong>{media?.title || "NAMIC Music"}</strong>
             <span>{media?.artist || "No media playing"}</span>
           </div>
-          <button className="island-control" onClick={() => controlMusic("previous")}><SkipBack size={14} /></button>
-          <button className="island-control main" onClick={() => controlMusic("toggle")}>
+
+          <button className="island-control" title="Previous track" onClick={() => controlMusic("previous")}>
+            <SkipBack size={14} />
+          </button>
+
+          <button className="island-control main" title="Play or pause" onClick={() => controlMusic("toggle")}>
             {media?.status === "Playing" ? <Pause size={16} /> : <Play size={16} />}
           </button>
-          <button className="island-control" onClick={() => controlMusic("next")}><SkipForward size={14} /></button>
+
+          <button className="island-control" title="Next track" onClick={() => controlMusic("next")}>
+            <SkipForward size={14} />
+          </button>
+
+          <span className="island-divider" />
+
+          <button className="island-control" title="Volume down" onClick={() => window.namic.adjustVolume("down")}>
+            <Volume1 size={15} />
+          </button>
+
+          <button className="island-control" title="Volume up" onClick={() => window.namic.adjustVolume("up")}>
+            <Volume2 size={15} />
+          </button>
+
+          <span className="island-divider" />
+
+          <button className="island-control island-quick" title="Weather" onClick={() => window.namic.openMainWindow("Weather")}>
+            <CloudSun size={16} />
+          </button>
+
+          <button className="island-control island-quick" title="Calculator" onClick={() => window.namic.openMainWindow("Calculator")}>
+            <Calculator size={16} />
+          </button>
+
+          <button className="island-control island-quick" title="Notes" onClick={() => window.namic.openMainWindow("Productivity")}>
+            <StickyNote size={16} />
+          </button>
+
+          <button className="island-control island-open-main" title="Open NAMIC" onClick={() => window.namic.openMainWindow("Overview")}>
+            <AppWindow size={16} />
+          </button>
         </div>
       </div>
     );
   }
-
   return (
     <div className={`aurora-app ${compact ? "compact-mode" : ""}`}>
       <div className="aurora-bg aurora-bg-one" />
@@ -630,6 +684,8 @@ function App() {
           )}
 
           {page === "Music Center" && <MusicPage media={media} source={mediaSource} onControl={controlMusic} />}
+          {page === "Calculator" && <CalculatorPage />}
+          {page === "Weather" && <WeatherPage />}
 
           {page === "Web Hub" && (
             <>

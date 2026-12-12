@@ -1,4 +1,4 @@
-﻿import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer } from "electron";
 import type {
   NamicAPI,
   MediaAction,
@@ -8,14 +8,9 @@ import type {
 } from "./types";
 
 const namic: NamicAPI = {
-  getAppInfo: () =>
-    ipcRenderer.invoke("app:get-info"),
-
-  getSystemInfo: () =>
-    ipcRenderer.invoke("system:get-info"),
-
-  getMediaState: () =>
-    ipcRenderer.invoke("media:get-state"),
+  getAppInfo: () => ipcRenderer.invoke("app:get-info"),
+  getSystemInfo: () => ipcRenderer.invoke("system:get-info"),
+  getMediaState: () => ipcRenderer.invoke("media:get-state"),
 
   controlMedia: (action: MediaAction) =>
     ipcRenderer.invoke("media:control", action),
@@ -52,6 +47,21 @@ const namic: NamicAPI = {
 
   closeIsland: () =>
     ipcRenderer.invoke("island:close"),
+
+  openMainWindow: (page?: string) =>
+    ipcRenderer.invoke("window:open-main", page),
+
+  onNavigate: (callback: (page: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, page: string) => {
+      callback(page);
+    };
+
+    ipcRenderer.on("namic:navigate", listener);
+
+    return () => {
+      ipcRenderer.removeListener("namic:navigate", listener);
+    };
+  },
 
   openExternal: (url: string) =>
     ipcRenderer.invoke("shell:open-external", url)

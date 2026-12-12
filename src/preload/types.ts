@@ -1,4 +1,4 @@
-﻿export interface MediaState {
+export interface MediaState {
   available: boolean;
   title: string;
   artist: string;
@@ -64,15 +64,10 @@ export interface NamicAPI {
   }>;
 
   getSystemInfo: () => Promise<SystemInfo>;
-
   getMediaState: () => Promise<MediaState>;
-
   controlMedia: (action: MediaAction) => Promise<MediaState>;
-
   adjustVolume: (action: VolumeAction) => Promise<boolean>;
-
   getInstalledApps: () => Promise<InstalledApp[]>;
-
   launchApp: (id: string) => Promise<boolean>;
 
   showNotification: (
@@ -86,14 +81,14 @@ export interface NamicAPI {
   cancelNotification: (id: string) => Promise<boolean>;
 
   minimizeWindow: () => Promise<void>;
-
   maximizeWindow: () => Promise<boolean>;
-
   closeWindow: () => Promise<void>;
 
   openIsland: () => Promise<void>;
-
   closeIsland: () => Promise<void>;
+
+  openMainWindow: (page?: string) => Promise<boolean>;
+  onNavigate: (callback: (page: string) => void) => () => void;
 
   openExternal: (url: string) => Promise<boolean>;
 }

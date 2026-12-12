@@ -618,10 +618,10 @@ function App() {
 
               <div className="section-heading"><div><span className="section-eyebrow">MADE FOR YOUR FLOW</span><h2>Jump right in</h2></div></div>
               <section className="feature-grid">
-                <FeatureCard icon={<Music2 />} number="01 / LISTEN" title="Music Center" subtitle="Your soundtrack, everywhere." onClick={() => setPage("Music Center")} />
-                <FeatureCard icon={<Timer />} number="02 / FOCUS" title="Focus Space" subtitle="Make time work for you." onClick={() => setPage("Productivity")} />
-                <FeatureCard icon={<Globe />} number="03 / EXPLORE" title="Web Hub" subtitle="Your internet, one space." onClick={() => setPage("Web Hub")} />
-                <FeatureCard icon={<AppWindow />} number="04 / LAUNCH" title="App Launcher" subtitle="Open Windows applications." onClick={() => setPage("App Launcher")} />
+                <FeatureCard variant="music" icon={<Music2 />} art={<Headphones size={62} />} number="01 / LISTEN" title="Music Center" subtitle="Your soundtrack, everywhere." onClick={() => setPage("Music Center")} />
+                <FeatureCard variant="focus" icon={<Timer />} art={<Timer size={62} />} number="02 / FOCUS" title="Focus Space" subtitle="Make time work for you." onClick={() => setPage("Productivity")} />
+                <FeatureCard variant="explore" icon={<Globe />} art={<Globe size={62} />} number="03 / EXPLORE" title="Web Hub" subtitle="Your internet, one space." onClick={() => setPage("Web Hub")} />
+                <FeatureCard variant="launch" icon={<AppWindow />} art={<AppWindow size={62} />} number="04 / LAUNCH" title="App Launcher" subtitle="Open Windows applications." onClick={() => setPage("App Launcher")} />
               </section>
 
               <div className="section-heading"><div><span className="section-eyebrow">YOUR SOUNDTRACK</span><h2>Now playing</h2></div><button className="text-action" onClick={() => setPage("Music Center")}>Open Music Center <ChevronRight size={14} /></button></div>
@@ -917,8 +917,60 @@ function PageTitle({ eyebrow, title, subtitle }: { eyebrow: string; title: strin
   return <div className="page-title-block"><span>{eyebrow}</span><h1>{title}</h1><p>{subtitle}</p></div>;
 }
 
-function FeatureCard({ icon, number, title, subtitle, onClick }: { icon: ReactNode; number: string; title: string; subtitle: string; onClick: () => void }) {
-  return <button className="feature-card" onClick={onClick}><div className="feature-top">{icon}<span>{number}</span></div><div className="feature-art feature-generic-art"><Sparkles size={46} /></div><div className="feature-bottom"><div><strong>{title}</strong><span>{subtitle}</span></div><ChevronRight size={18} /></div></button>;
+function FeatureCard({ variant, icon, art, number, title, subtitle, onClick }: {
+  variant: "music" | "focus" | "explore" | "launch";
+  icon: ReactNode;
+  art: ReactNode;
+  number: string;
+  title: string;
+  subtitle: string;
+  onClick: () => void;
+}) {
+  return (
+    <button className={`feature-card feature-card-${variant}`} onClick={onClick}>
+      <div className="feature-top">
+        <div className="feature-icon">{icon}</div>
+        <span>{number}</span>
+      </div>
+
+      <div className={`feature-art feature-art-${variant}`}>
+        <div className="feature-art-glow" />
+        <div className="feature-art-orbit feature-orbit-one" />
+        <div className="feature-art-orbit feature-orbit-two" />
+        <div className="feature-art-core">{art}</div>
+
+        {variant === "music" && (
+          <div className="feature-equalizer">
+            <i /><i /><i /><i /><i /><i /><i />
+          </div>
+        )}
+
+        {variant === "focus" && (
+          <div className="feature-art-caption">25:00 · DEEP FOCUS</div>
+        )}
+
+        {variant === "explore" && (
+          <div className="feature-network">
+            <i /><i /><i /><i />
+          </div>
+        )}
+
+        {variant === "launch" && (
+          <div className="feature-app-dots">
+            <i /><i /><i /><i />
+          </div>
+        )}
+      </div>
+
+      <div className="feature-bottom">
+        <div>
+          <strong>{title}</strong>
+          <span>{subtitle}</span>
+        </div>
+        <ChevronRight size={18} />
+      </div>
+    </button>
+  );
 }
 
 function MusicWidget({ media, onControl }: { media: any; onControl: (action: "play" | "pause" | "toggle" | "next" | "previous") => void }) {
@@ -964,5 +1016,6 @@ function FlagIcon() {
 }
 
 export default App;
+
 
 
