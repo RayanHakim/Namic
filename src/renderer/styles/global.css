@@ -3541,3 +3541,677 @@ button:disabled { opacity: .5; cursor: not-allowed; }
     width: 27px;
   }
 }
+
+/* ============================================================
+   NAMIC ORB ISLAND — FINAL OVERRIDES
+   ============================================================ */
+
+body.namic-island-window,
+html:has(.island-page),
+body:has(.island-page),
+#root:has(.island-page) {
+  background: transparent !important;
+}
+
+body.namic-island-window {
+  overflow: hidden !important;
+}
+
+.island-page {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  background: transparent !important;
+  color: #f5f7ff;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.island-orb-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 4px 2px 2px;
+  background: transparent;
+}
+
+.island-orb-drag {
+  display: grid;
+  place-items: center;
+  width: 82px;
+  height: 82px;
+  flex: 0 0 82px;
+  border-radius: 50%;
+  -webkit-app-region: drag;
+}
+
+.island-orb-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  overflow: visible;
+  color: #f8fbff;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255,255,255,.5), transparent 24%),
+    radial-gradient(circle at 35% 28%, #8eeaff, #7679dc 52%, #302d68 100%);
+  border: 1px solid rgba(255,255,255,.52);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 5px rgba(150,190,255,.075),
+    0 0 24px rgba(105,170,255,.35),
+    inset 0 2px 10px rgba(255,255,255,.35),
+    0 10px 24px rgba(0,0,0,.4);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: transform .22s ease, box-shadow .22s ease, filter .22s ease;
+}
+
+.island-orb-button::before,
+.island-orb-button::after {
+  position: absolute;
+  inset: -6px;
+  content: "";
+  border: 1px solid rgba(150,211,255,.28);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: namicOrbPulse 3.2s ease-out infinite;
+}
+
+.island-orb-button::after {
+  inset: -11px;
+  border-color: rgba(182,160,255,.18);
+  animation-delay: 1.6s;
+}
+
+.island-orb-button:hover {
+  filter: brightness(1.1);
+  transform: scale(1.045);
+  box-shadow:
+    0 0 0 5px rgba(150,190,255,.1),
+    0 0 33px rgba(105,170,255,.48),
+    inset 0 2px 10px rgba(255,255,255,.35),
+    0 10px 24px rgba(0,0,0,.4);
+}
+
+.island-orb-button > span {
+  position: relative;
+  z-index: 1;
+  color: #101a38;
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: -2px;
+  text-shadow: 0 1px 1px rgba(255,255,255,.38);
+}
+
+.island-orb-button > i {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 8px;
+  height: 8px;
+  background: #8dffd2;
+  border: 2px solid #24356c;
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(141,255,210,.85);
+}
+
+.island-orb-datetime {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  color: rgba(238,244,255,.88);
+  font-size: 8px;
+  line-height: 1;
+  text-shadow: 0 1px 5px rgba(0,0,0,.6);
+  pointer-events: none;
+}
+
+.island-orb-datetime strong {
+  color: white;
+  font-size: 9px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.island-orb-datetime span {
+  color: #aebad7;
+}
+
+@keyframes namicOrbPulse {
+  0% { opacity: .7; transform: scale(.94); }
+  75%, 100% { opacity: 0; transform: scale(1.28); }
+}
+
+.island-panel {
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  min-height: 0;
+  overflow: hidden;
+  color: #f5f7ff;
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(110,156,255,.2), transparent 38%),
+    radial-gradient(ellipse at 100% 75%, rgba(167,139,250,.12), transparent 40%),
+    rgba(9,14,29,.97);
+  border: 1px solid rgba(182,205,255,.2);
+  border-radius: 23px;
+  box-shadow:
+    0 22px 70px rgba(0,0,0,.52),
+    inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  animation: islandPanelIn .24s cubic-bezier(.2,.8,.2,1) both;
+}
+
+@keyframes islandPanelIn {
+  from { opacity: 0; transform: translateY(7px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.island-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 62px;
+  padding: 11px 14px;
+  border-bottom: 1px solid rgba(255,255,255,.075);
+}
+
+.island-panel-drag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  -webkit-app-region: drag;
+}
+
+.island-panel-logo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  color: #101a38;
+  background: linear-gradient(135deg,#a4eeff,#a99aff);
+  border-radius: 12px;
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.island-panel-drag > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.island-panel-drag strong {
+  color: #f6f8ff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+}
+
+.island-panel-drag span:not(.island-panel-logo) {
+  color: #7686a7;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.island-panel-header-actions {
+  display: flex;
+  gap: 6px;
+  -webkit-app-region: no-drag;
+}
+
+.island-panel-icon {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  color: #aebbd5;
+  background: rgba(255,255,255,.065);
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: .18s ease;
+  -webkit-app-region: no-drag;
+}
+
+.island-panel-icon:hover {
+  color: white;
+  background: rgba(255,255,255,.15);
+  transform: translateY(-1px);
+}
+
+.island-panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 13px;
+}
+
+.island-clock-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 102px;
+  overflow: hidden;
+  padding: 17px 19px;
+  background:
+    radial-gradient(circle at 90% 15%, rgba(154,171,255,.24), transparent 35%),
+    linear-gradient(115deg,rgba(32,51,91,.92),rgba(39,35,82,.85));
+  border: 1px solid rgba(170,190,255,.15);
+  border-radius: 17px;
+}
+
+.island-eyebrow {
+  color: #a8c9ff;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 1.6px;
+}
+
+.island-clock-card strong {
+  display: block;
+  margin-top: 5px;
+  color: #fff;
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: -1.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.island-clock-card p {
+  margin-top: 3px;
+  color: #aebbe0;
+  font-size: 9px;
+}
+
+.island-clock-orb {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin-right: 9px;
+  color: rgba(255,255,255,.92);
+  background: radial-gradient(circle at 32% 22%,#b7f2ff,#8179dc 58%,#38356e);
+  border: 1px solid rgba(255,255,255,.4);
+  border-radius: 50%;
+  box-shadow: 0 0 35px rgba(133,157,255,.26), inset 0 2px 10px rgba(255,255,255,.2);
+  font-size: 27px;
+  font-weight: 900;
+}
+
+.island-media-card,
+.island-shortcut-section,
+.island-lyrics-card {
+  padding: 13px;
+  margin-top: 11px;
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(255,255,255,.075);
+  border-radius: 16px;
+}
+
+.island-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+
+.island-section-heading > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #a8c8ff;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+}
+
+.island-section-heading > span svg {
+  color: var(--aurora);
+}
+
+.island-section-heading small {
+  color: #657595;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.island-media-track {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.island-media-art {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  color: #f2ddff;
+  background: linear-gradient(140deg,#6c4db4,#2a8ca6);
+  border: 1px solid rgba(255,255,255,.19);
+  border-radius: 13px;
+}
+
+.island-media-track > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.island-media-track strong,
+.island-media-track span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.island-media-track strong {
+  color: #f6f7ff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.island-media-track span {
+  color: #9ca8c2;
+  font-size: 9px;
+}
+
+.island-media-track small {
+  color: #7182a4;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 1.1px;
+}
+
+.island-player-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255,255,255,.065);
+}
+
+.island-player-controls button {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  color: #c0cbe0;
+  background: rgba(255,255,255,.055);
+  border: 1px solid rgba(255,255,255,.055);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: .18s ease;
+}
+
+.island-player-controls button:hover {
+  color: white;
+  background: rgba(255,255,255,.13);
+}
+
+.island-player-controls .island-player-play {
+  color: #071523;
+  background: linear-gradient(135deg,#a8edff,#c4b5ff);
+  border: 0;
+}
+
+.island-player-spacer {
+  flex: 1;
+}
+
+.island-shortcut-grid,
+.island-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+}
+
+.island-shortcut-grid button,
+.island-settings-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 9px 5px;
+  color: #9ba9c7;
+  background: rgba(255,255,255,.045);
+  border: 1px solid rgba(255,255,255,.065);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform .18s ease, color .18s ease, background .18s ease, border-color .18s ease;
+}
+
+.island-shortcut-grid button:hover,
+.island-settings-grid button:hover {
+  color: #f6f8ff;
+  background: rgba(103,217,255,.11);
+  border-color: rgba(103,217,255,.25);
+  transform: translateY(-2px);
+}
+
+.island-shortcut-grid button svg,
+.island-settings-grid button svg {
+  color: var(--aurora);
+}
+
+.island-shortcut-grid button span,
+.island-settings-grid button span {
+  color: #b2bed7;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.island-settings-grid {
+  grid-template-columns: repeat(4,minmax(0,1fr));
+}
+
+.island-settings-grid button {
+  min-height: 57px;
+}
+
+.island-settings-hint {
+  margin-top: 9px;
+  color: #6f7d99;
+  font-size: 8px;
+  line-height: 1.6;
+}
+
+.island-lyrics-card {
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(166,139,250,.11),transparent 60%),
+    rgba(255,255,255,.035);
+}
+
+.island-lyrics-lines,
+.island-lyrics-plain {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 54px;
+  padding: 5px 2px 2px;
+}
+
+.island-lyrics-lines p,
+.island-lyrics-plain p {
+  color: #7888a6;
+  font-size: 10px;
+  line-height: 1.55;
+  text-align: center;
+  transition: color .2s ease, transform .2s ease, opacity .2s ease;
+}
+
+.island-lyrics-lines p.active {
+  color: #f8f3ff;
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 0 22px rgba(171,155,255,.35);
+  transform: scale(1.015);
+}
+
+.island-lyrics-empty {
+  display: grid;
+  place-items: center;
+  min-height: 54px;
+  padding: 10px;
+  color: #72809c;
+  font-size: 9px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.island-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 53px;
+  padding: 9px 13px;
+  border-top: 1px solid rgba(255,255,255,.075);
+}
+
+.island-panel-footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 33px;
+  padding: 0 12px;
+  color: #071523;
+  background: linear-gradient(110deg,#a7ecff,#c5b4ff);
+  border-radius: 10px;
+  font-size: 9px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform .18s ease, filter .18s ease;
+}
+
+.island-panel-footer button:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.island-panel-footer > span {
+  color: #5e6d88;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: .8px;
+}
+
+/* Keep important overview and launcher actions readable over all themes. */
+.section-heading > .text-action,
+.launcher-toolbar > .text-action {
+  color: #071522 !important;
+  background: linear-gradient(110deg,#a6eaff,#b9b4ff) !important;
+  border: 1px solid rgba(190,230,255,.34) !important;
+  box-shadow: 0 7px 20px rgba(70,170,230,.15) !important;
+}
+
+.section-heading > .text-action:hover,
+.launcher-toolbar > .text-action:hover {
+  color: #071522 !important;
+  filter: brightness(1.08);
+}
+
+/* Larger, calmer note editor fields. */
+.editor-modal .modal-title-input {
+  min-height: 64px;
+  padding: 15px 17px;
+  font-size: 21px;
+  letter-spacing: -.35px;
+}
+
+.editor-modal .modal-body-input {
+  min-height: 360px;
+  padding: 20px;
+  font-size: 15px;
+  line-height: 1.95;
+}
+
+@media (max-width: 560px) {
+  .island-panel {
+    width: calc(100% - 8px);
+    height: calc(100% - 8px);
+    border-radius: 18px;
+  }
+
+  .island-panel-scroll {
+    padding: 9px;
+  }
+
+  .island-clock-card {
+    min-height: 88px;
+    padding: 12px;
+  }
+
+  .island-clock-card strong {
+    font-size: 27px;
+  }
+
+  .island-settings-grid {
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    gap: 5px;
+  }
+
+  .island-settings-grid button {
+    min-height: 53px;
+  }
+
+  .island-panel-footer > span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-orb-button::before,
+  .island-orb-button::after {
+    animation: none !important;
+  }
+
+  .island-panel {
+    animation: none !important;
+  }
+}
+/* NAMIC ORB POINTER DRAG FIX */
+.island-orb-button {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.island-orb-button:active {
+  cursor: grabbing;
+}

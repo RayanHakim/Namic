@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { CalculatorPage, WeatherPage } from "./components/UtilityPages";
 import {
   Activity, AppWindow, Bell, CalendarDays, Check, ChevronRight,
@@ -11,7 +11,8 @@ import {
   Youtube, StickyNote, Zap, Headphones, RotateCcw, Pencil,
   CalendarPlus, AlarmClock, Palette, Pin, PinOff, Save,
   RefreshCw, Square, Watch, ChevronLeft, Clock, Sunrise,
-  Sunset, Moon, Laptop, FolderOpen, CloudSun, Calculator, FileText, Volume1
+  Sunset, Moon, Laptop, FolderOpen, CloudSun, Calculator, FileText, Volume1,
+  Wifi, Plane, MapPin, Camera, ChevronDown
 } from "lucide-react";
 
 type Page =
@@ -61,6 +62,51 @@ type InstalledApp = {
   path?: string;
   appId?: string;
 };
+
+type LyricsRecord = {
+  trackName: string;
+  artistName: string;
+  albumName?: string;
+  duration: number;
+  instrumental: boolean;
+  hasWordSync: boolean;
+  plainLyrics: string | null;
+  syncedLyrics: string | null;
+};
+
+type LyricsLine = {
+  time: number;
+  text: string;
+};
+
+type IslandQuickAction = "wifi" | "airplane" | "location" | "screenshot";
+
+function parseSyncedLyrics(value?: string | null): LyricsLine[] {
+  if (!value) return [];
+
+  const parsed: LyricsLine[] = [];
+  const timestampPattern = /\[(\d{2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+
+  for (const line of value.split(/\r?\n/)) {
+    const matches = [...line.matchAll(timestampPattern)];
+    const lyricText = line.replace(timestampPattern, "").trim();
+    if (!lyricText || matches.length === 0) continue;
+
+    for (const match of matches) {
+      const minutes = Number(match[1]);
+      const seconds = Number(match[2]);
+      const fractionText = (match[3] || "0").padEnd(3, "0").slice(0, 3);
+      const fraction = Number(fractionText) / 1000;
+
+      parsed.push({
+        time: minutes * 60 + seconds + fraction,
+        text: lyricText
+      });
+    }
+  }
+
+  return parsed.sort((a, b) => a.time - b.time);
+}
 
 const websites = [
   { name: "YouTube", url: "https://youtube.com", color: "#ff5353", letter: "Y" },
@@ -155,6 +201,19 @@ function App() {
   const [media, setMedia] = useState<any>(null);
   const [appInfo, setAppInfo] = useState<any>(null);
   const [clock, setClock] = useState(new Date());
+  const [islandExpanded, setIslandExpanded] = useState(false);
+  const [islandLyrics, setIslandLyrics] = useState<LyricsRecord | null>(null);
+  const [islandLyricsLoading, setIslandLyricsLoading] = useState(false);
+
+  const islandDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressIslandClickRef = useRef(false);
   const [search, setSearch] = useState("");
 
   const [accent, setAccent] = useState(
@@ -257,7 +316,7 @@ function App() {
     updateMedia();
 
     const systemTimer = window.setInterval(updateSystem, 3000);
-    const mediaTimer = window.setInterval(updateMedia, 2500);
+    const mediaTimer = window.setInterval(updateMedia, isIsland ? 1000 : 2500);
     const clockTimer = window.setInterval(() => setClock(new Date()), 1000);
 
     return () => {
@@ -326,6 +385,84 @@ function App() {
     return () => window.clearInterval(id);
   }, [events]);
 
+
+  useEffect(() => {
+    if (!isIsland) return;
+
+    document.body.classList.add("namic-island-window");
+    return () => document.body.classList.remove("namic-island-window");
+  }, [isIsland]);
+
+  useEffect(() => {
+    if (!isIsland) return;
+
+    const title = String(media?.title || "").trim();
+    const artist = String(media?.artist || "").trim();
+    const album = String(media?.album || "").trim();
+    const duration = Number(media?.duration) || 0;
+
+    if (!title || !artist) {
+      setIslandLyrics(null);
+      setIslandLyricsLoading(false);
+      return;
+    }
+
+    let active = true;
+
+    const storageKey = [
+      "namic-lyrics-v2",
+      encodeURIComponent(title.toLowerCase()),
+      encodeURIComponent(artist.toLowerCase()),
+      String(Math.round(duration))
+    ].join("-");
+
+    const cached = readStorage<{
+      savedAt: number;
+      record: LyricsRecord | null;
+    } | null>(storageKey, null);
+
+    const cacheTtl = cached?.record
+      ? 7 * 24 * 60 * 60 * 1000
+      : 4 * 60 * 60 * 1000;
+
+    if (cached && Date.now() - cached.savedAt < cacheTtl) {
+      setIslandLyrics(cached.record);
+      setIslandLyricsLoading(false);
+      return () => { active = false; };
+    }
+
+    setIslandLyrics(null);
+    setIslandLyricsLoading(true);
+
+    window.namic.getLyrics({ title, artist, album, duration })
+      .then((record) => {
+        if (!active) return;
+        setIslandLyrics(record);
+        if (record) {
+          localStorage.setItem(
+            storageKey,
+            JSON.stringify({ savedAt: Date.now(), record })
+          );
+        } else {
+          localStorage.removeItem(storageKey);
+        }
+      })
+      .catch((error) => {
+        console.error("Live lyrics error:", error);
+        if (active) setIslandLyrics(null);
+      })
+      .finally(() => {
+        if (active) setIslandLyricsLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [
+    isIsland,
+    media?.title,
+    media?.artist,
+    media?.album,
+    media?.duration
+  ]);
 
   const completedTasks = tasks.filter((task) => task.done).length;
 
@@ -498,6 +635,78 @@ function App() {
     });
   }, []);
 
+  const changeIslandMode = (mode: "orb" | "expanded") => {
+    setIslandExpanded(mode === "expanded");
+    window.namic.setIslandMode(mode).catch(console.error);
+  };
+
+  const handleIslandPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+    islandDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.screenX,
+      startY: event.screenY,
+      lastX: event.screenX,
+      lastY: event.screenY,
+      moved: false
+    };
+    suppressIslandClickRef.current = false;
+  };
+
+  const handleIslandPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = islandDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    const deltaX = event.screenX - drag.lastX;
+    const deltaY = event.screenY - drag.lastY;
+    drag.lastX = event.screenX;
+    drag.lastY = event.screenY;
+
+    if (Math.hypot(event.screenX - drag.startX, event.screenY - drag.startY) > 4) {
+      drag.moved = true;
+    }
+
+    if (drag.moved && (deltaX !== 0 || deltaY !== 0)) {
+      window.namic.moveIslandBy(deltaX, deltaY);
+    }
+  };
+
+  const handleIslandPointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = islandDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    suppressIslandClickRef.current = drag.moved;
+    islandDragRef.current = null;
+  };
+
+  const handleIslandPointerCancel = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = islandDragRef.current;
+    if (drag?.pointerId === event.pointerId) {
+      islandDragRef.current = null;
+      suppressIslandClickRef.current = false;
+    }
+  };
+
+  const handleIslandOrbClick = () => {
+    if (suppressIslandClickRef.current) {
+      suppressIslandClickRef.current = false;
+      return;
+    }
+    changeIslandMode("expanded");
+  };
+
+  const openIslandPage = (target: Page) => {
+    window.namic.openMainWindow(target).catch(console.error);
+  };
+
+  const runIslandQuickAction = (action: IslandQuickAction) => {
+    window.namic.runQuickAction(action).catch((error) => {
+      console.error("Windows quick action error:", error);
+    });
+  };
+
   const mediaSource = media?.source?.toLowerCase().includes("spotify")
     ? "SPOTIFY"
     : media?.source?.toLowerCase().includes("chrome")
@@ -506,57 +715,250 @@ function App() {
         ? "EDGE"
         : media?.available ? "WINDOWS MEDIA" : "NO SESSION";
 
+  const islandLyricsLines = parseSyncedLyrics(islandLyrics?.syncedLyrics);
+  const islandPlaybackPosition = Math.max(0, Number(media?.position) || 0);
+  let activeLyricIndex = -1;
+
+  for (let index = 0; index < islandLyricsLines.length; index += 1) {
+    if (islandLyricsLines[index].time <= islandPlaybackPosition) {
+      activeLyricIndex = index;
+    } else {
+      break;
+    }
+  }
+
+  const visibleLyricsStart = Math.max(0, activeLyricIndex - 1);
+  const visibleLyrics = islandLyricsLines.slice(visibleLyricsStart, visibleLyricsStart + 3);
+
   if (isIsland) {
+    const islandTime = clock.toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+    const islandDate = clock.toLocaleDateString("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "long"
+    });
+
     return (
-      <div className="island-page">
-        <div className="floating-island">
-          <div className="island-mark"><Music2 size={17} /></div>
-
-          <div className="island-track">
-            <strong>{media?.title || "NAMIC Music"}</strong>
-            <span>{media?.artist || "No media playing"}</span>
+      <div className={`island-page ${islandExpanded ? "expanded" : "orb-mode"}`}>
+        {!islandExpanded ? (
+          <div className="island-orb-view">
+            <div className="island-orb-drag">
+              <button
+                className="island-orb-button"
+                title="Drag to move Â· Click to open NAMIC Island"
+                onPointerDown={handleIslandPointerDown}
+                onPointerMove={handleIslandPointerMove}
+                onPointerUp={handleIslandPointerUp}
+                onPointerCancel={handleIslandPointerCancel}
+                onClick={handleIslandOrbClick}
+              >
+                <span>N</span>
+                <i />
+              </button>
+            </div>
+            <div className="island-orb-datetime">
+              <strong>{islandTime}</strong>
+              <span>{clock.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>
+            </div>
           </div>
+        ) : (
+          <section className="island-panel">
+            <header className="island-panel-header">
+              <div className="island-panel-drag">
+                <span className="island-panel-logo">N</span>
+                <div>
+                  <strong>NAMIC ISLAND</strong>
+                  <span>DESKTOP CONTROL SURFACE</span>
+                </div>
+              </div>
 
-          <button className="island-control" title="Previous track" onClick={() => controlMusic("previous")}>
-            <SkipBack size={14} />
-          </button>
+              <div className="island-panel-header-actions">
+                <button
+                  className="island-panel-icon"
+                  title="Minimize to orb"
+                  onClick={() => changeIslandMode("orb")}
+                >
+                  <ChevronDown size={17} />
+                </button>
+                <button
+                  className="island-panel-icon"
+                  title="Close Island"
+                  onClick={() => window.namic.closeIsland()}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </header>
 
-          <button className="island-control main" title="Play or pause" onClick={() => controlMusic("toggle")}>
-            {media?.status === "Playing" ? <Pause size={16} /> : <Play size={16} />}
-          </button>
+            <div className="island-panel-scroll">
+              <section className="island-clock-card">
+                <div>
+                  <span className="island-eyebrow">CURRENT TIME</span>
+                  <strong>{islandTime}</strong>
+                  <p>{islandDate}</p>
+                </div>
+                <div className="island-clock-orb">N</div>
+              </section>
 
-          <button className="island-control" title="Next track" onClick={() => controlMusic("next")}>
-            <SkipForward size={14} />
-          </button>
+              <section className="island-media-card">
+                <div className="island-section-heading">
+                  <span><Music2 size={14} /> NOW PLAYING</span>
+                  <small>{media?.status === "Playing" ? "LIVE" : "READY"}</small>
+                </div>
 
-          <span className="island-divider" />
+                <div className="island-media-track">
+                  <div className="island-media-art"><Music2 size={22} /></div>
+                  <div>
+                    <strong>{media?.title || "Nothing playing right now"}</strong>
+                    <span>{media?.artist || "Start music in Spotify or your browser"}</span>
+                    <small>{mediaSource}</small>
+                  </div>
+                </div>
 
-          <button className="island-control" title="Volume down" onClick={() => window.namic.adjustVolume("down")}>
-            <Volume1 size={15} />
-          </button>
+                <div className="island-player-controls">
+                  <button title="Previous track" onClick={() => controlMusic("previous")}>
+                    <SkipBack size={17} />
+                  </button>
+                  <button
+                    className="island-player-play"
+                    title="Play or pause"
+                    onClick={() => controlMusic("toggle")}
+                  >
+                    {media?.status === "Playing" ? <Pause size={18} /> : <Play size={18} />}
+                  </button>
+                  <button title="Next track" onClick={() => controlMusic("next")}>
+                    <SkipForward size={17} />
+                  </button>
+                  <span className="island-player-spacer" />
+                  <button
+                    title="Volume down"
+                    onClick={() => window.namic.adjustVolume("down").catch(console.error)}
+                  >
+                    <Volume1 size={17} />
+                  </button>
+                  <button
+                    title="Volume up"
+                    onClick={() => window.namic.adjustVolume("up").catch(console.error)}
+                  >
+                    <Volume2 size={17} />
+                  </button>
+                </div>
+              </section>
 
-          <button className="island-control" title="Volume up" onClick={() => window.namic.adjustVolume("up")}>
-            <Volume2 size={15} />
-          </button>
+              <section className="island-shortcut-section">
+                <div className="island-section-heading">
+                  <span><Zap size={14} /> QUICK ACCESS</span>
+                  <small>OPEN IN NAMIC</small>
+                </div>
 
-          <span className="island-divider" />
+                <div className="island-shortcut-grid">
+                  <button onClick={() => openIslandPage("Music Center")}>
+                    <Music2 size={18} /><span>Music</span>
+                  </button>
+                  <button onClick={() => openIslandPage("Calculator")}>
+                    <Calculator size={18} /><span>Calculator</span>
+                  </button>
+                  <button onClick={() => openIslandPage("Weather")}>
+                    <CloudSun size={18} /><span>Weather</span>
+                  </button>
+                  <button onClick={() => openIslandPage("Productivity")}>
+                    <StickyNote size={18} /><span>Notes</span>
+                  </button>
+                  <button onClick={() => openIslandPage("Calendar")}>
+                    <CalendarDays size={18} /><span>Calendar</span>
+                  </button>
+                  <button onClick={() => openIslandPage("Productivity")}>
+                    <Timer size={18} /><span>Focus</span>
+                  </button>
+                </div>
+              </section>
 
-          <button className="island-control island-quick" title="Weather" onClick={() => window.namic.openMainWindow("Weather")}>
-            <CloudSun size={16} />
-          </button>
+              <section className="island-shortcut-section">
+                <div className="island-section-heading">
+                  <span><Settings size={14} /> WINDOWS QUICK SETTINGS</span>
+                  <small>OPEN WINDOWS</small>
+                </div>
 
-          <button className="island-control island-quick" title="Calculator" onClick={() => window.namic.openMainWindow("Calculator")}>
-            <Calculator size={16} />
-          </button>
+                <div className="island-settings-grid">
+                  <button onClick={() => runIslandQuickAction("wifi")}>
+                    <Wifi size={18} /><span>Wi-Fi</span>
+                  </button>
+                  <button onClick={() => runIslandQuickAction("airplane")}>
+                    <Plane size={18} /><span>Airplane</span>
+                  </button>
+                  <button onClick={() => runIslandQuickAction("location")}>
+                    <MapPin size={18} /><span>Location</span>
+                  </button>
+                  <button onClick={() => runIslandQuickAction("screenshot")}>
+                    <Camera size={18} /><span>Screenshot</span>
+                  </button>
+                </div>
 
-          <button className="island-control island-quick" title="Notes" onClick={() => window.namic.openMainWindow("Productivity")}>
-            <StickyNote size={16} />
-          </button>
+                <p className="island-settings-hint">
+                  Wi-Fi, Airplane Mode, and Location open the relevant Windows settings page.
+                  Screenshot opens the Windows screen capture overlay.
+                </p>
+              </section>
 
-          <button className="island-control island-open-main" title="Open NAMIC" onClick={() => window.namic.openMainWindow("Overview")}>
-            <AppWindow size={16} />
-          </button>
-        </div>
+              <section className="island-lyrics-card">
+                <div className="island-section-heading">
+                  <span><FileText size={14} /> LIVE LYRICS</span>
+                  <small>
+                    {islandLyricsLoading
+                      ? "SEARCHING"
+                      : islandLyrics?.syncedLyrics
+                        ? "LINE SYNC"
+                        : islandLyrics?.plainLyrics
+                          ? "PLAIN LYRICS"
+                          : "LRCLIB"}
+                  </small>
+                </div>
+
+                {islandLyricsLoading ? (
+                  <div className="island-lyrics-empty">Finding lyrics for this track…</div>
+                ) : islandLyrics?.instrumental ? (
+                  <div className="island-lyrics-empty">This track is marked as instrumental.</div>
+                ) : islandLyricsLines.length > 0 ? (
+                  <div className="island-lyrics-lines">
+                    {visibleLyrics.map((line, index) => {
+                      const actualIndex = visibleLyricsStart + index;
+                      return (
+                        <p
+                          key={`${line.time}-${actualIndex}`}
+                          className={actualIndex === activeLyricIndex ? "active" : ""}
+                        >
+                          {line.text}
+                        </p>
+                      );
+                    })}
+                  </div>
+                ) : islandLyrics?.plainLyrics ? (
+                  <div className="island-lyrics-plain">
+                    {islandLyrics.plainLyrics.split(/\r?\n/).slice(0, 8).map((line, index) => (
+                      <p key={index}>{line || "\u00a0"}</p>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="island-lyrics-empty">
+                    {media?.title
+                      ? "Lyrics are not available for this track yet."
+                      : "Play a song to search for its lyrics."}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            <footer className="island-panel-footer">
+              <button onClick={() => openIslandPage("Overview")}>
+                <AppWindow size={15} /> Open NAMIC
+              </button>
+              <span>DRAG THE HEADER TO MOVE</span>
+            </footer>
+          </section>
+        )}
       </div>
     );
   }

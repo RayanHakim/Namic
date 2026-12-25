@@ -3,7 +3,8 @@ import {
   BrowserWindow,
   ipcMain,
   shell,
-  Notification
+  Notification,
+  screen
 } from "electron";
 
 import { join, basename, extname } from "path";
@@ -18,6 +19,15 @@ let mainWindow: BrowserWindow | null = null;
 let islandWindow: BrowserWindow | null = null;
 
 let previousCpu = os.cpus();
+
+let islandPosition: { x: number; y: number } | null = null;
+
+const lyricsCache = new Map<
+  string,
+  { expiresAt: number; record: LyricsRecord | null }
+>();
+
+let lyricsRetryAfter = 0;
 
 type InstalledApp = {
   id: string;
@@ -43,6 +53,24 @@ type MediaState = {
   position: number;
   duration: number;
   message?: string;
+};
+
+type LyricsRequest = {
+  title: string;
+  artist: string;
+  album?: string;
+  duration?: number;
+};
+
+type LyricsRecord = {
+  trackName: string;
+  artistName: string;
+  albumName?: string;
+  duration: number;
+  instrumental: boolean;
+  hasWordSync: boolean;
+  plainLyrics: string | null;
+  syncedLyrics: string | null;
 };
 
 const installedApps = new Map<string, InstalledApp>();
@@ -372,37 +400,97 @@ async function adjustSystemVolume(
 ): Promise<boolean> {
   if (process.platform !== "win32") return false;
 
-  const keys: Record<string, number> = {
-    up: 0xAF,
-    down: 0xAE,
-    mute: 0xAD
-  };
-
-  const key = keys[action];
-
-  if (!key) {
+  if (!["up", "down", "mute"].includes(action)) {
     throw new Error("Invalid volume action");
   }
 
   const script = `
-Add-Type -TypeDefinition @"
+$ErrorActionPreference = "Stop"
+
+$source = @"
 using System;
 using System.Runtime.InteropServices;
 
-public static class NamicVolumeKeys {
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern void keybd_event(
-        byte bVk,
-        byte bScan,
-        uint dwFlags,
-        UIntPtr dwExtraInfo
-    );
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface INamicDeviceEnumerator {
+    int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+    int GetDefaultAudioEndpoint(int dataFlow, int role, out INamicAudioDevice endpoint);
+}
+
+[Guid("D666063F-1587-4E43-81F1-B948E807363F")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface INamicAudioDevice {
+    int Activate(ref Guid iid, int clsContext, IntPtr activationParams,
+        [MarshalAs(UnmanagedType.Interface)] out INamicEndpointVolume endpointVolume);
+    int OpenPropertyStore(int access, out IntPtr properties);
+    int GetId(out IntPtr id);
+    int GetState(out int state);
+}
+
+[Guid("5CDF2C82-841E-4546-9722-0CF74078229A")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface INamicEndpointVolume {
+    int RegisterControlChangeNotify(IntPtr notify);
+    int UnregisterControlChangeNotify(IntPtr notify);
+    int GetChannelCount(out uint count);
+    int SetMasterVolumeLevel(float level, ref Guid eventContext);
+    int SetMasterVolumeLevelScalar(float level, ref Guid eventContext);
+    int GetMasterVolumeLevel(out float level);
+    int GetMasterVolumeLevelScalar(out float level);
+    int SetChannelVolumeLevel(uint channel, float level, ref Guid eventContext);
+    int SetChannelVolumeLevelScalar(uint channel, float level, ref Guid eventContext);
+    int GetChannelVolumeLevel(uint channel, out float level);
+    int GetChannelVolumeLevelScalar(uint channel, out float level);
+    int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid eventContext);
+    int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    int GetVolumeStepInfo(out uint step, out uint stepCount);
+    int VolumeStepUp(ref Guid eventContext);
+    int VolumeStepDown(ref Guid eventContext);
+    int QueryHardwareSupport(out uint mask);
+    int GetVolumeRange(out float minimum, out float maximum, out float increment);
+}
+
+[ComImport]
+[Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+public class INamicDeviceEnumeratorClass { }
+
+public static class NamicCoreAudio {
+    public static bool Adjust(string action) {
+        INamicDeviceEnumerator enumerator = null;
+        INamicAudioDevice device = null;
+        INamicEndpointVolume volume = null;
+        try {
+            enumerator = (INamicDeviceEnumerator)new INamicDeviceEnumeratorClass();
+            Marshal.ThrowExceptionForHR(enumerator.GetDefaultAudioEndpoint(0, 1, out device));
+            Guid iid = typeof(INamicEndpointVolume).GUID;
+            Marshal.ThrowExceptionForHR(device.Activate(ref iid, 23, IntPtr.Zero, out volume));
+            Guid context = Guid.Empty;
+            int result;
+            if (action == "up") {
+                result = volume.VolumeStepUp(ref context);
+            } else if (action == "down") {
+                result = volume.VolumeStepDown(ref context);
+            } else if (action == "mute") {
+                bool muted;
+                Marshal.ThrowExceptionForHR(volume.GetMute(out muted));
+                result = volume.SetMute(!muted, ref context);
+            } else {
+                throw new ArgumentException("Unsupported volume action");
+            }
+            Marshal.ThrowExceptionForHR(result);
+            return true;
+        } finally {
+            if (volume != null) Marshal.ReleaseComObject(volume);
+            if (device != null) Marshal.ReleaseComObject(device);
+            if (enumerator != null) Marshal.ReleaseComObject(enumerator);
+        }
+    }
 }
 "@
 
-[NamicVolumeKeys]::keybd_event([byte]${key}, 0, 0, [UIntPtr]::Zero)
-Start-Sleep -Milliseconds 35
-[NamicVolumeKeys]::keybd_event([byte]${key}, 0, 2, [UIntPtr]::Zero)
+Add-Type -TypeDefinition $source
+[NamicCoreAudio]::Adjust("${action}") | Out-Null
 Write-Output "OK"
 `;
 
@@ -662,19 +750,124 @@ function scheduleNotification(
 }
 
 // ======================================================
+// LRCLIB TRACK LYRICS
+// ======================================================
+
+async function getTrackLyrics(
+  request: LyricsRequest
+): Promise<LyricsRecord | null> {
+  const title = String(request?.title ?? "").trim().slice(0, 200);
+  const artist = String(request?.artist ?? "").trim().slice(0, 200);
+  const album = String(request?.album ?? "").trim().slice(0, 200);
+  const duration = Number(request?.duration) || 0;
+
+  if (!title || !artist) return null;
+
+  const cacheKey = [
+    title.toLocaleLowerCase(),
+    artist.toLocaleLowerCase(),
+    album.toLocaleLowerCase(),
+    duration > 0 ? String(Math.round(duration)) : "0"
+  ].join("|");
+
+  const cached = lyricsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.record;
+  }
+
+  if (Date.now() < lyricsRetryAfter) {
+    return null;
+  }
+
+  const params = new URLSearchParams({
+    track_name: title,
+    artist_name: artist
+  });
+
+  if (album) params.set("album_name", album);
+  if (duration > 0 && duration <= 3600) {
+    params.set("duration", String(Math.round(duration)));
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+
+  try {
+    const response = await fetch(
+      `https://lrclib.net/api/get?${params.toString()}`,
+      {
+        method: "GET",
+        headers: {
+          "Accept": "application/json",
+          "User-Agent": "NAMIC/1.0.0 (https://github.com/RayanHakim/Namic)"
+        },
+        signal: controller.signal
+      }
+    );
+
+    if (response.status === 429) {
+      const retrySeconds = Number(response.headers.get("Retry-After")) || 30;
+      lyricsRetryAfter = Date.now() + Math.max(1, Math.min(300, retrySeconds)) * 1000;
+      return null;
+    }
+
+    if (response.status === 404) {
+      lyricsCache.set(cacheKey, {
+        expiresAt: Date.now() + 4 * 60 * 60 * 1000,
+        record: null
+      });
+      return null;
+    }
+
+    if (!response.ok) return null;
+
+    const payload = await response.json() as Partial<LyricsRecord>;
+
+    const record: LyricsRecord = {
+      trackName: String(payload.trackName || title),
+      artistName: String(payload.artistName || artist),
+      albumName: String(payload.albumName || album),
+      duration: Number(payload.duration) || duration,
+      instrumental: Boolean(payload.instrumental),
+      hasWordSync: Boolean(payload.hasWordSync),
+      plainLyrics: typeof payload.plainLyrics === "string" ? payload.plainLyrics : null,
+      syncedLyrics: typeof payload.syncedLyrics === "string" ? payload.syncedLyrics : null
+    };
+
+    lyricsCache.set(cacheKey, {
+      expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
+      record
+    });
+
+    return record;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+// ======================================================
 // WINDOW MANAGEMENT
 // ======================================================
 
 function createWindow(island = false): BrowserWindow {
+  const workArea = screen.getPrimaryDisplay().workArea;
+  const islandX = islandPosition?.x ??
+    Math.max(workArea.x + 8, workArea.x + workArea.width - 104);
+  const islandY = islandPosition?.y ?? workArea.y + 90;
+
   const win = new BrowserWindow({
-    width: island ? 760 : 1440,
+    x: island ? islandX : undefined,
+    y: island ? islandY : undefined,
+
+    width: island ? 92 : 1440,
     height: island ? 112 : 900,
 
-    minWidth: island ? 680 : 1050,
-    minHeight: island ? 95 : 680,
+    minWidth: island ? 76 : 1050,
+    minHeight: island ? 100 : 680,
 
-    maxWidth: island ? 760 : undefined,
-    maxHeight: island ? 180 : undefined,
+    maxWidth: island ? 440 : undefined,
+    maxHeight: island ? 680 : undefined,
 
     frame: !island,
     transparent: island,
@@ -685,7 +878,7 @@ function createWindow(island = false): BrowserWindow {
 
     title: island ? "NAMIC Island" : "NAMIC",
 
-    center: true,
+    center: !island,
     show: false,
 
     resizable: !island,
@@ -744,6 +937,13 @@ function createIslandWindow() {
   }
 
   islandWindow = createWindow(true);
+
+  islandWindow.on("move", () => {
+    if (islandWindow && !islandWindow.isDestroyed()) {
+      const [x, y] = islandWindow.getPosition();
+      islandPosition = { x, y };
+    }
+  });
 
   islandWindow.on("closed", () => {
     islandWindow = null;
@@ -907,6 +1107,91 @@ ipcMain.handle(
 ipcMain.handle(
   "island:close",
   () => islandWindow?.close()
+);
+
+ipcMain.handle(
+  "island:set-mode",
+  (_event, mode: string) => {
+    if (!islandWindow || islandWindow.isDestroyed()) return false;
+    if (mode !== "orb" && mode !== "expanded") return false;
+
+    const bounds = islandWindow.getBounds();
+    const workArea = screen.getDisplayMatching(bounds).workArea;
+    const width = mode === "expanded" ? 420 : 92;
+    const height = mode === "expanded" ? 650 : 112;
+
+    const x = Math.max(
+      workArea.x,
+      Math.min(bounds.x, workArea.x + workArea.width - width)
+    );
+    const y = Math.max(
+      workArea.y,
+      Math.min(bounds.y, workArea.y + workArea.height - height)
+    );
+
+    islandWindow.setBounds({ x, y, width, height }, false);
+    islandPosition = { x, y };
+    return true;
+  }
+);
+
+ipcMain.on(
+  "island:move-by",
+  (event, rawDeltaX: unknown, rawDeltaY: unknown) => {
+    if (!islandWindow || islandWindow.isDestroyed()) return;
+    if (event.sender !== islandWindow.webContents) return;
+
+    const deltaX = Number(rawDeltaX);
+    const deltaY = Number(rawDeltaY);
+    if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) return;
+    if (Math.abs(deltaX) > 250 || Math.abs(deltaY) > 250) return;
+
+    const [currentX, currentY] = islandWindow.getPosition();
+    const [width, height] = islandWindow.getSize();
+    const targetX = Math.round(currentX + deltaX);
+    const targetY = Math.round(currentY + deltaY);
+    const workArea = screen.getDisplayNearestPoint({ x: targetX, y: targetY }).workArea;
+
+    const nextX = Math.max(
+      workArea.x,
+      Math.min(targetX, workArea.x + workArea.width - width)
+    );
+    const nextY = Math.max(
+      workArea.y,
+      Math.min(targetY, workArea.y + workArea.height - height)
+    );
+
+    islandWindow.setPosition(nextX, nextY, false);
+    islandPosition = { x: nextX, y: nextY };
+  }
+);
+ipcMain.handle(
+  "system:quick-action",
+  async (_event, action: string) => {
+    if (process.platform !== "win32") return false;
+
+    if (action === "screenshot") {
+      await shell.openExternal("ms-screenclip:");
+      return true;
+    }
+
+    const destinations: Record<string, string> = {
+      wifi: "ms-settings:network-wifi",
+      airplane: "ms-settings:network-airplanemode",
+      location: "ms-settings:privacy-location"
+    };
+
+    const destination = destinations[action];
+    if (!destination) return false;
+
+    await shell.openExternal(destination);
+    return true;
+  }
+);
+
+ipcMain.handle(
+  "lyrics:get",
+  async (_event, request: LyricsRequest) => getTrackLyrics(request)
 );
 
 // External links
